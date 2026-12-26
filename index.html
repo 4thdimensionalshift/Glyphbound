@@ -1667,14 +1667,16 @@ function kept(i,key,n,paint,soft=0,parts=null){ // still pictures are drawn agai
   x.drawImage(q.c,0,0,cv.width/U,cv.height/U);
 }
 let ATL={k:'',W:0,H:0};
-function relief(){ // one flat picture of how deep the wall is everywhere on this side of the tower
+const SLOWG=()=>GLSL_.replace(/vec2 hA\(float s,float h\)\{.*?\}/,'vec2 hA(float s,float h){vec2 u;float p,d;float v=hgt(s,h,u,p,d);return vec2(v,rl);}');
+function relief(){if(ATL.gx===GX&&ATL.bad)return false; // one flat picture of how deep the wall is everywhere on this side of the tower
   const up=far()?1:0,s0=up?1.5:-3,n=12,H_=ceil((up?300:70)+h1*.62+5*RISE+60),k=[up,s0,H_,R,RISE,w1,h1].join();
   if(ATL.k===k&&ATL.gx===GX)return true;
-  if(ATL.gx!==GX){ATL.gx=GX;ATL.t=null;ATL.bad=!(gl.getExtension('EXT_color_buffer_float')||gl.getExtension('EXT_color_buffer_half_float'));if(!ATL.bad)GX.rel??=GX.pr(RELG)}
+  if(ATL.gx!==GX){ATL.gx=GX;ATL.t=null;ATL.bad=!(gl.getExtension('EXT_color_buffer_float')||gl.getExtension('EXT_color_buffer_half_float'));if(!ATL.bad)GX.rel??=GX.pr(RELG);if(ATL.bad||window.name==='slowgl'){ATL.bad=true;GX.tower=GX.pr(SLOWG());return false}}
   const d=4,mx=min(4096,gl.getParameter(gl.MAX_TEXTURE_SIZE)),W=min(mx,round(n*A*R*d)),Hh=min(mx,round(H_*d));
   gl.activeTexture(gl.TEXTURE3);if(ATL.t)gl.deleteTexture(ATL.t);const q=ATL.t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,q);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RG16F,W,Hh,0,gl.RG,gl.HALF_FLOAT,null);for(const[a,b]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,a,b);
   gl.bindTexture(gl.TEXTURE_2D,null);const f=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,q,0);
+  if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE){gl.bindFramebuffer(gl.FRAMEBUFFER,null);ATL.bad=true;GX.tower=GX.pr(SLOWG());return false}
   const P=GX.rel;gl.useProgram(P.p);gl.uniform4f(P.u('C'),camA,camL,0,up);gl.uniform4f(P.u('G'),R,RI,RISE,CY);gl.uniform4f(P.u('At'),s0,1/n,0,1/H_);gl.uniform4f(P.u('J'),W,Hh,0,0);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,GX.map);gl.uniform1i(P.u('T1'),1);
   gl.disable(gl.SCISSOR_TEST);gl.viewport(0,0,W,Hh);gl.drawArrays(gl.TRIANGLES,0,3);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.deleteFramebuffer(f);
   ATL.k=k;ATL.u=[s0,1/n,1/H_];return true}
@@ -1682,7 +1684,7 @@ function glTower(inside,t){
   if(gl.isContextLost())return;
   const a=round(camA*4000)/4000,l=round(camL*1500)/1500,mk=[a,l].join();if(!inside){mvN=mk!==mvK&&mvK?min(9,mvN+1):0;mvK=mk}else{}const l1=lite,easy=mvN>2&&!still;
   kept(inside?0:1,[a,l,w,h,cx,lite,g.scene,inside?'':etchKey()].join(),inside||still?0:far()?12:7,()=>{
-  const P=GX.tower;gl.useProgram(P.p);gl.uniform4f(P.u('C'),camA,camL,still?0:t/1000%1000,far()?1:0);gl.uniform4f(P.u('G'),R,RI,RISE,CY);gl.uniform4f(P.u('V'),cx,h,U*lite,tier()>3?3:tier()>2?2:third()?1:0);gl.uniform1f(P.u('In'),inside?1:0);etchGL(P);relief();gl.useProgram(P.p);gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,ATL.t);gl.uniform1i(P.u('T3'),3);gl.uniform4f(P.u('At'),ATL.u[0],ATL.u[1],easy?1:0,ATL.u[2]);
+  relief();const P=GX.tower;gl.useProgram(P.p);gl.uniform4f(P.u('C'),camA,camL,still?0:t/1000%1000,far()?1:0);gl.uniform4f(P.u('G'),R,RI,RISE,CY);gl.uniform4f(P.u('V'),cx,h,U*lite,tier()>3?3:tier()>2?2:third()?1:0);gl.uniform1f(P.u('In'),inside?1:0);etchGL(P);gl.useProgram(P.p);gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,ATL.bad?null:ATL.t);gl.uniform1i(P.u('T3'),3);gl.uniform4f(P.u('At'),...(ATL.bad?[0,1,easy?1:0,1]:[ATL.u[0],ATL.u[1],easy?1:0,ATL.u[2]]));
   glDraw(P,GX.col,GX.map,lite)},easy?.72*soft_:0,inside?null:()=>ES.r.filter(q=>q.w&&q.t<2.1).map(q=>{const c0=(etchAng(q.n)-camA)*A,Y0=base(q.n);if(cos(c0)<.05||Y0<-60||Y0>h+30)return null;const s=26/R,xa=cx+(R+2)*sin(max(-1.55,c0-s)),xb=cx+(R+2)*sin(min(1.55,c0+s)),ya=min(pt(c0-s,R,Y0)[1],pt(c0,R,Y0)[1],pt(c0+s,R,Y0)[1])+6,yb=max(pt(c0-s,R,Y0)[1],pt(c0,R,Y0)[1],pt(c0+s,R,Y0)[1])+32;return[xa,ya,xb,yb]}).filter(Boolean));
 }
 // how the rooms are seen: a still eye, straight on to the far door
